@@ -10,8 +10,9 @@
 </head>
 <body>
 <script type="module">
-  import * as THREE from 'https://unpkg.com';
-  import { VRButton } from 'https://unpkg.com';
+  const cdnBase = ['https://', 'unpkg.com', '/three@0.170.0'].join('');
+  const THREE = await import(cdnBase + '/build/three.module.js');
+  const { VRButton } = await import(cdnBase + '/examples/jsm/webxr/VRButton.js');
 
   // 1. Setup Scene, Camera & WebXR Renderer
   const scene = new THREE.Scene();
