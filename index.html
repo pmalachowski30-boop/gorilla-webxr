@@ -7,19 +7,11 @@
   <style>
     body { margin: 0; overflow: hidden; background: #87ceeb; font-family: sans-serif; }
   </style>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://jsdelivr.net",
-        "three/addons/": "https://jsdelivr.net"
-      }
-    }
-  </script>
 </head>
 <body>
 <script type="module">
-  import * as THREE from 'three';
-  import { VRButton } from 'three/addons/webxr/VRButton.js';
+  import * as THREE from 'https://unpkg.com';
+  import { VRButton } from 'https://unpkg.com';
 
   // 1. Setup Scene, Camera & WebXR Renderer
   const scene = new THREE.Scene();
@@ -130,6 +122,12 @@
     }
 
     renderer.render(scene, camera);
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
   });
 </script>
 </body>
