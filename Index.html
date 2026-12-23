@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gorilla Tag WebXR</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #87ceeb; font-family: sans-serif; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://jsdelivr.net",
+        "three/addons/": "https://jsdelivr.net"
+      }
+    }
+  </script>
+</head>
+<body>
+<script type="module">
+  import * as THREE from 'three';
+  import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+  // 1. Setup Scene, Camera & WebXR Renderer
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87ceeb);
+  scene.fog = new THREE.Fog(0x87ceeb, 20, 80);
+
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 100);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.xr.enabled = true;
+  document.body.appendChild(renderer.domElement);
+  document.body.appendChild(VRButton.createButton(renderer));
+
+  // Lighting
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+  sun.position.set(10, 20, 10);
+  scene.add(sun);
+
+  // 2. Build Spawn Map & Climbable Objects
+  const colliders = [];
+  function addBlock(w, h, d, x, y, z, color) {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshStandardMaterial({ color })
+    );
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    mesh.updateMatrixWorld();
+    colliders.push(new THREE.Box3().setFromObject(mesh));
+    return mesh;
+  }
+
+  // Ground & Spawn Stump Walls
+  addBlock(60, 1, 60, 0, -0.5, 0, 0x3b7a57);   // Grass floor
+  addBlock(8, 4, 1, 0, 2, 4, 0x5c4033);       // Back stump wall
+  addBlock(1, 4, 8, -4, 2, 0, 0x5c4033);      // Left stump wall
+  addBlock(1, 4, 8, 4, 2, 0, 0x5c4033);       // Right stump wall
+  addBlock(9, 1, 9, 0, 4.5, 0, 0x4a3222);     // Stump roof
+
+  // Outside Ramps & Climbing Blocks
+  addBlock(3, 1.5, 3, 0, 0.75, -7, 0x6b4423);
+  addBlock(3, 3.0, 3, -4, 1.5, -10, 0x6b4423);
+  addBlock(3, 4.5, 3, 4, 2.25, -12, 0x6b4423);
+
+  // 3. Gorilla Player Rig & Body Meshes
+  const playerRig = new THREE.Group();
+  playerRig.position.set(0, 0, 1);
+  playerRig.add(camera);
+  scene.add(playerRig);
+
+  const furMat = new THREE.MeshStandardMaterial({ color: 0x261a12 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63 });
+
+  // Gorilla Torso (follows your head position)
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.45, 0.24), furMat);
+  torso.position.set(0, -0.45, 0.06);
+  camera.add(torso);
+
+  // Left & Right Gorilla Hands
+  const hands = [0, 1].map((i) => {
+    const controller = renderer.xr.getController(i);
+    const handMesh = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.16), skinMat);
+    controller.add(handMesh);
+    playerRig.add(controller);
+    return { controller, prevWorldPos: new THREE.Vector3(), ready: false };
+  });
+
+  // 4. Gorilla Locomotion Physics
+  const velocity = new THREE.Vector3();
+  const gravity = -9.8;
+  const pushPower = 1.4;
+  const handRadius = 0.09;
+  const clock = new THREE.Clock();
+
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const currentPos = new THREE.Vector3();
+
+    hands.forEach((hand) => {
+      hand.controller.getWorldPosition(currentPos);
+      if (!hand.ready) {
+        hand.prevWorldPos.copy(currentPos);
+        hand.ready = true;
+        return;
+      }
+
+      const handVelocity = currentPos.clone().sub(hand.prevWorldPos).divideScalar(dt);
+      const isTouching = colliders.some((box) => box.distanceToPoint(currentPos) < handRadius);
+
+      if (isTouching) {
+        velocity.copy(handVelocity).multiplyScalar(-pushPower);
+      }
+
+      hand.prevWorldPos.copy(currentPos);
+    });
+
+    // Apply gravity & move player
+    velocity.y += gravity * dt;
+    playerRig.position.addScaledVector(velocity, dt);
+
+    // Prevent falling below floor level
+    if (playerRig.position.y < 0) {
+      playerRig.position.y = 0;
+      if (velocity.y < 0) velocity.y = 0;
+      velocity.x *= 0.85;
+      velocity.z *= 0.85;
+    }
+
+    renderer.render(scene, camera);
+  });
+</script>
+</body>
+</html>
